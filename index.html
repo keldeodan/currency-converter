@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#faf3ea" />
+<title>Currency Converter</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+<style>
+  html, body { margin: 0; padding: 0; }
+  #root { min-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+
+const CURRENCIES = {
+  USD: { name: "US Dollar", symbol: "$" },
+  EUR: { name: "Euro", symbol: "€" },
+  TRY: { name: "Turkish Lira", symbol: "₺" },
+  GBP: { name: "British Pound", symbol: "£" },
+  JPY: { name: "Japanese Yen", symbol: "¥" },
+  KRW: { name: "South Korean Won", symbol: "₩" },
+  CHF: { name: "Swiss Franc", symbol: "Fr" },
+  CAD: { name: "Canadian Dollar", symbol: "C$" },
+  AUD: { name: "Australian Dollar", symbol: "A$" },
+  NZD: { name: "New Zealand Dollar", symbol: "NZ$" },
+  CNY: { name: "Chinese Yuan", symbol: "¥" },
+  HKD: { name: "Hong Kong Dollar", symbol: "HK$" },
+  SGD: { name: "Singapore Dollar", symbol: "S$" },
+  INR: { name: "Indian Rupee", symbol: "₹" },
+  IDR: { name: "Indonesian Rupiah", symbol: "Rp" },
+  THB: { name: "Thai Baht", symbol: "฿" },
+  PHP: { name: "Philippine Peso", symbol: "₱" },
+  MYR: { name: "Malaysian Ringgit", symbol: "RM" },
+  VND: { name: "Vietnamese Dong", symbol: "₫" },
+  AED: { name: "UAE Dirham", symbol: "د.إ" },
+  SAR: { name: "Saudi Riyal", symbol: "﷼" },
+  ILS: { name: "Israeli Shekel", symbol: "₪" },
+  EGP: { name: "Egyptian Pound", symbol: "E£" },
+  ZAR: { name: "South African Rand", symbol: "R" },
+  NGN: { name: "Nigerian Naira", symbol: "₦" },
+  BRL: { name: "Brazilian Real", symbol: "R$" },
+  MXN: { name: "Mexican Peso", symbol: "Mex$" },
+  ARS: { name: "Argentine Peso", symbol: "AR$" },
+  CLP: { name: "Chilean Peso", symbol: "CL$" },
+  COP: { name: "Colombian Peso", symbol: "COL$" },
+  SEK: { name: "Swedish Krona", symbol: "kr" },
+  NOK: { name: "Norwegian Krone", symbol: "kr" },
+  DKK: { name: "Danish Krone", symbol: "kr" },
+  PLN: { name: "Polish Złoty", symbol: "zł" },
+  CZK: { name: "Czech Koruna", symbol: "Kč" },
+  HUF: { name: "Hungarian Forint", symbol: "Ft" },
+  RON: { name: "Romanian Leu", symbol: "lei" },
+  BGN: { name: "Bulgarian Lev", symbol: "лв" },
+  UAH: { name: "Ukrainian Hryvnia", symbol: "₴" },
+  RUB: { name: "Russian Ruble", symbol: "₽" },
+  GEL: { name: "Georgian Lari", symbol: "₾" },
+  AZN: { name: "Azerbaijani Manat", symbol: "₼" },
+  KZT: { name: "Kazakhstani Tenge", symbol: "₸" },
+  PKR: { name: "Pakistani Rupee", symbol: "₨" },
+  BDT: { name: "Bangladeshi Taka", symbol: "৳" },
+  LKR: { name: "Sri Lankan Rupee", symbol: "Rs" },
+  MAD: { name: "Moroccan Dirham", symbol: "DH" },
+  QAR: { name: "Qatari Riyal", symbol: "QR" },
+  KWD: { name: "Kuwaiti Dinar", symbol: "KD" },
+  TWD: { name: "New Taiwan Dollar", symbol: "NT$" },
+};
+
+// approximate fallback so the app still works if the live fetch fails
+const FALLBACK_RATES = {
+  USD: 1, EUR: 0.92, TRY: 41, GBP: 0.78, JPY: 152, KRW: 1380, CHF: 0.88,
+  CAD: 1.37, AUD: 1.5, NZD: 1.64, CNY: 7.2, HKD: 7.8, SGD: 1.33, INR: 84,
+  IDR: 16200, THB: 34, PHP: 57, MYR: 4.4, VND: 25400, AED: 3.67, SAR: 3.75,
+  ILS: 3.7, EGP: 49, ZAR: 18, NGN: 1600, BRL: 5.6, MXN: 19, ARS: 1300,
+  CLP: 950, COP: 4100, SEK: 10.4, NOK: 10.7, DKK: 6.9, PLN: 3.9, CZK: 23,
+  HUF: 360, RON: 4.6, BGN: 1.8, UAH: 41, RUB: 90, GEL: 2.7, AZN: 1.7,
+  KZT: 480, PKR: 278, BDT: 120, LKR: 300, MAD: 9.9, QAR: 3.64, KWD: 0.31,
+  TWD: 32,
+};
+
+const NO_DECIMAL = new Set(["JPY", "KRW", "IDR", "VND", "CLP", "COP", "HUF"]);
+
+function CurrencyConverter() {
+  const [dark, setDark] = useState(false);
+  const [wholeNumbers, setWholeNumbers] = useState(false);
+  const [codes, setCodes] = useState(["TRY", "USD", "EUR", "GBP", "KRW", "JPY"]);
+  const [draggedIndex, setDraggedIndex] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
+  const [rates, setRates] = useState(null);
+  const [status, setStatus] = useState("loading"); // loading | live | error
+  const [rateDate, setRateDate] = useState("");
+  const [edited, setEdited] = useState({ code: "USD", text: "100" });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const searchRef = useRef(null);
+
+  useEffect(() => {
+    fetchRates();
+  }, []);
+
+  useEffect(() => {
+    if (pickerOpen && searchRef.current) searchRef.current.focus();
+  }, [pickerOpen]);
+
+  async function fetchRates() {
+    setStatus("loading");
+    try {
+      const response = await fetch("https://open.er-api.com/v6/latest/USD");
+      const data = await response.json();
+      if (data.result !== "success" || !data.rates) throw new Error("bad response");
+      const table = { ...data.rates };
+      if (!table.USD) table.USD = 1;
+      for (const c of Object.keys(CURRENCIES)) {
+        if (typeof table[c] !== "number" || !isFinite(table[c]) || table[c] <= 0) {
+          table[c] = FALLBACK_RATES[c];
+        }
+      }
+      const dateStr = data.time_last_update_utc
+        ? new Date(data.time_last_update_utc).toISOString().slice(0, 10)
+        : "";
+      setRates(table);
+      setRateDate(dateStr);
+      setStatus("live");
+    } catch (e) {
+      setRates(FALLBACK_RATES);
+      setRateDate("approximate");
+      setStatus("error");
+    }
+  }
+
+  const table = rates || FALLBACK_RATES;
+
+  function toUSD(code, value) {
+    return value / (table[code] || 1);
+  }
+  function fromUSD(code, usd) {
+    return usd * (table[code] || 1);
+  }
+
+  function formatValue(code, value) {
+    if (!isFinite(value)) return "";
+    if (wholeNumbers) return String(Math.ceil(value));
+    const places = NO_DECIMAL.has(code) ? 0 : 2;
+    return value.toFixed(places);
+  }
+
+  function displayFor(code) {
+    if (code === edited.code) return edited.text;
+    const parsed = parseFloat(edited.text.replace(",", "."));
+    if (isNaN(parsed)) return "";
+    const usd = toUSD(edited.code, parsed);
+    return formatValue(code, fromUSD(code, usd));
+  }
+
+  function handleInput(code, text) {
+    // allow only number-ish input
+    if (/^[0-9]*[.,]?[0-9]*$/.test(text)) {
+      setEdited({ code, text });
+    }
+  }
+
+  function removeCurrency(code) {
+    if (codes.length <= 2) return;
+    const next = codes.filter((c) => c !== code);
+    setCodes(next);
+    if (edited.code === code) {
+      // re-anchor the edited value on the first remaining currency
+      const parsed = parseFloat(edited.text.replace(",", "."));
+      const usd = isNaN(parsed) ? 0 : toUSD(code, parsed);
+      const anchor = next[0];
+      setEdited({ code: anchor, text: formatValue(anchor, fromUSD(anchor, usd)) });
+    }
+  }
+
+  function moveCurrency(index, dir) {
+    const target = index + dir;
+    if (target < 0 || target >= codes.length) return;
+    const next = [...codes];
+    [next[index], next[target]] = [next[target], next[index]];
+    setCodes(next);
+  }
+
+  function handleDrop(dropIndex) {
+    if (draggedIndex === null || draggedIndex === dropIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+    const next = [...codes];
+    const [moved] = next.splice(draggedIndex, 1);
+    next.splice(dropIndex, 0, moved);
+    setCodes(next);
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  }
+
+  function addCurrency(code) {
+    if (!codes.includes(code)) setCodes([...codes, code]);
+    setPickerOpen(false);
+    setSearch("");
+  }
+
+  const available = Object.keys(CURRENCIES)
+    .filter((c) => !codes.includes(c))
+    .filter((c) => {
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        c.toLowerCase().includes(q) ||
+        CURRENCIES[c].name.toLowerCase().includes(q)
+      );
+    });
+
+  // ---------- theme ----------
+  const t = dark
+    ? {
+        bg: "#241f1c",
+        card: "#332c27",
+        cardBorder: "#453b34",
+        text: "#f3ece5",
+        sub: "#a8998c",
+        accent: "#f0a868",
+        inputBg: "#2a2420",
+        inputBorder: "#4d423a",
+        inputFocus: "#f0a868",
+        chipBg: "#3d342d",
+        danger: "#d98b7a",
+      }
+    : {
+        bg: "#faf3ea",
+        card: "#ffffff",
+        cardBorder: "#f0e2d2",
+        text: "#4a3f35",
+        sub: "#a08d78",
+        accent: "#e08a3c",
+        inputBg: "#fdf8f2",
+        inputBorder: "#ecdcc8",
+        inputFocus: "#e08a3c",
+        chipBg: "#f6ead9",
+        danger: "#c9705c",
+      };
+
+  const statusInfo = {
+    loading: { dot: "#e0b23c", label: "fetching live rates…" },
+    live: { dot: "#7bb56f", label: `live rates · ${rateDate}` },
+    error: { dot: "#c9705c", label: "couldn't fetch rates · using approximate values" },
+  }[status];
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: t.bg,
+        fontFamily: "'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', cursive, sans-serif",
+        color: t.text,
+        transition: "background 0.3s, color 0.3s",
+        padding: "24px 16px 60px",
+      }}
+    >
+      <style>{`
+        input:focus { outline: none; border-color: ${t.inputFocus} !important; }
+        button { font-family: inherit; cursor: pointer; }
+        input { font-family: inherit; }
+        ::placeholder { color: ${t.sub}; opacity: 0.7; }
+        .drag-handle { cursor: grab; }
+        .drag-handle:active { cursor: grabbing; }
+      `}</style>
+
+      <div style={{ maxWidth: 460, margin: "0 auto" }}>
+        {/* header */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: 6,
+          }}
+        >
+          <h1 style={{ fontSize: 26, fontWeight: 700, margin: 0 }}>
+            Currency converter
+          </h1>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              onClick={() => setWholeNumbers(!wholeNumbers)}
+              title={wholeNumbers ? "Show decimals" : "Round up to whole numbers"}
+              style={{
+                border: `1.5px solid ${t.cardBorder}`,
+                background: wholeNumbers ? t.accent : t.card,
+                color: wholeNumbers ? "#fff" : t.sub,
+                borderRadius: 12,
+                padding: "6px 10px",
+                fontSize: 13,
+                fontWeight: 700,
+                transition: "all 0.2s",
+              }}
+            >
+              .00
+            </button>
+            <button
+              onClick={() => setDark(!dark)}
+              title={dark ? "Light mode" : "Dark mode"}
+              style={{
+                border: `1.5px solid ${t.cardBorder}`,
+                background: t.card,
+                borderRadius: 12,
+                padding: "6px 10px",
+                fontSize: 15,
+                transition: "all 0.2s",
+              }}
+            >
+              {dark ? "☀️" : "🌙"}
+            </button>
+          </div>
+        </div>
+
+        {/* status line */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 7,
+            fontSize: 13,
+            color: t.sub,
+            marginBottom: 18,
+            fontWeight: 500,
+          }}
+        >
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: statusInfo.dot,
+              display: "inline-block",
+            }}
+          />
+          {statusInfo.label}
+          {status === "error" && (
+            <button
+              onClick={fetchRates}
+              style={{
+                border: "none",
+                background: "none",
+                color: t.accent,
+                fontWeight: 700,
+                fontSize: 13,
+                padding: 0,
+                textDecoration: "underline",
+              }}
+            >
+              retry
+            </button>
+          )}
+        </div>
+
+        {/* currency rows */}
+        {codes.map((code, index) => {
+          const meta = CURRENCIES[code];
+          const isActive = edited.code === code;
+          const isDragOver = dragOverIndex === index && draggedIndex !== index;
+          return (
+            <div
+              key={code}
+              draggable
+              onDragStart={() => setDraggedIndex(index)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverIndex !== index) setDragOverIndex(index);
+              }}
+              onDragLeave={() => {
+                if (dragOverIndex === index) setDragOverIndex(null);
+              }}
+              onDrop={() => handleDrop(index)}
+              onDragEnd={() => {
+                setDraggedIndex(null);
+                setDragOverIndex(null);
+              }}
+              style={{
+                background: t.card,
+                border: `1.5px solid ${isDragOver ? t.accent : isActive ? t.accent : t.cardBorder}`,
+                borderRadius: 18,
+                padding: "14px 16px",
+                marginBottom: 10,
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                opacity: draggedIndex === index ? 0.5 : 1,
+                transition: "border-color 0.2s, background 0.3s, opacity 0.2s",
+                boxShadow: dark ? "none" : "0 2px 8px rgba(160,130,90,0.06)",
+              }}
+            >
+              <div
+                className="drag-handle"
+                title="Drag to reorder"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                  color: t.sub,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  userSelect: "none",
+                }}
+              >
+                <button
+                  onClick={() => moveCurrency(index, -1)}
+                  disabled={index === 0}
+                  style={{
+                    border: "none",
+                    background: "none",
+                    color: index === 0 ? t.cardBorder : t.sub,
+                    fontSize: 11,
+                    lineHeight: 1,
+                    padding: 2,
+                  }}
+                >
+                  ▲
+                </button>
+                <span style={{ textAlign: "center" }}>⠿</span>
+                <button
+                  onClick={() => moveCurrency(index, 1)}
+                  disabled={index === codes.length - 1}
+                  style={{
+                    border: "none",
+                    background: "none",
+                    color: index === codes.length - 1 ? t.cardBorder : t.sub,
+                    fontSize: 11,
+                    lineHeight: 1,
+                    padding: 2,
+                  }}
+                >
+                  ▼
+                </button>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>
+                  {code}{" "}
+                  <span style={{ color: t.sub, fontWeight: 600, fontSize: 13 }}>
+                    {meta.symbol}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    color: t.sub,
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {meta.name}
+                </div>
+              </div>
+              <input
+                inputMode="decimal"
+                value={displayFor(code)}
+                placeholder="0"
+                onChange={(e) => handleInput(code, e.target.value)}
+                onFocus={() => setEdited({ code, text: "" })}
+                style={{
+                  width: 130,
+                  textAlign: "right",
+                  fontSize: 18,
+                  fontWeight: 600,
+                  background: t.inputBg,
+                  border: `1.5px solid ${t.inputBorder}`,
+                  borderRadius: 12,
+                  padding: "9px 12px",
+                  color: t.text,
+                  transition: "border-color 0.2s",
+                }}
+              />
+              <button
+                onClick={() => removeCurrency(code)}
+                disabled={codes.length <= 2}
+                title={codes.length <= 2 ? "Keep at least 2 currencies" : `Remove ${code}`}
+                style={{
+                  border: "none",
+                  background: "none",
+                  color: codes.length <= 2 ? t.cardBorder : t.sub,
+                  fontSize: 18,
+                  lineHeight: 1,
+                  padding: 4,
+                  cursor: codes.length <= 2 ? "default" : "pointer",
+                }}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
+
+        {/* add currency */}
+        {!pickerOpen ? (
+          <button
+            onClick={() => setPickerOpen(true)}
+            style={{
+              width: "100%",
+              background: "none",
+              border: `2px dashed ${t.cardBorder}`,
+              borderRadius: 18,
+              padding: "13px",
+              color: t.accent,
+              fontSize: 15,
+              fontWeight: 700,
+              transition: "border-color 0.2s",
+            }}
+          >
+            + add currency
+          </button>
+        ) : (
+          <div
+            style={{
+              background: t.card,
+              border: `1.5px solid ${t.cardBorder}`,
+              borderRadius: 18,
+              padding: 14,
+            }}
+          >
+            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+              <input
+                ref={searchRef}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by code or name…"
+                style={{
+                  flex: 1,
+                  fontSize: 15,
+                  fontWeight: 500,
+                  background: t.inputBg,
+                  border: `1.5px solid ${t.inputBorder}`,
+                  borderRadius: 12,
+                  padding: "9px 12px",
+                  color: t.text,
+                }}
+              />
+              <button
+                onClick={() => {
+                  setPickerOpen(false);
+                  setSearch("");
+                }}
+                style={{
+                  border: "none",
+                  background: t.chipBg,
+                  color: t.sub,
+                  borderRadius: 12,
+                  padding: "0 14px",
+                  fontSize: 14,
+                  fontWeight: 700,
+                }}
+              >
+                Close
+              </button>
+            </div>
+            <div style={{ maxHeight: 240, overflowY: "auto" }}>
+              {available.length === 0 && (
+                <div
+                  style={{
+                    color: t.sub,
+                    fontSize: 14,
+                    fontWeight: 500,
+                    padding: "10px 4px",
+                  }}
+                >
+                  No matching currencies.
+                </div>
+              )}
+              {available.map((code) => (
+                <button
+                  key={code}
+                  onClick={() => addCurrency(code)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    width: "100%",
+                    background: "none",
+                    border: "none",
+                    borderRadius: 10,
+                    padding: "9px 8px",
+                    textAlign: "left",
+                    color: t.text,
+                    fontSize: 14.5,
+                    fontWeight: 600,
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = t.chipBg)
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = "none")
+                  }
+                >
+                  <span style={{ width: 44 }}>{code}</span>
+                  <span style={{ color: t.sub, fontWeight: 500, flex: 1 }}>
+                    {CURRENCIES[code].name}
+                  </span>
+                  <span style={{ color: t.sub }}>{CURRENCIES[code].symbol}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div
+          style={{
+            marginTop: 22,
+            fontSize: 12.5,
+            color: t.sub,
+            fontWeight: 500,
+            textAlign: "center",
+          }}
+        >
+          Type in any field — the rest update instantly.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<CurrencyConverter />);
+</script>
+</body>
+</html>
